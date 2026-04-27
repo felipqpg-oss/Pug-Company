@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>APOLO — Inteligencia Política Electoral</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=Barlow:wght@300;400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:      #060b12;
+  --bg2:     #080e18;
+  --bg3:     #0b1420;
+  --cyan:    #00d4e8;
+  --cyan2:   #00a8bb;
+  --cyan3:   rgba(0,212,232,0.08);
+  --amber:   #f0a500;
+  --red:     #e83535;
+  --green:   #00e87a;
+  --white:   #e8f0f8;
+  --muted:   rgba(232,240,248,0.45);
+  --border:  rgba(0,212,232,0.15);
+  --ff-head: 'Barlow Condensed', sans-serif;
+  --ff-body: 'Barlow', sans-serif;
+  --ff-mono: 'Share Tech Mono', monospace;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);}
+body{font-family:var(--ff-body);color:var(--white);}
+
+/* ── DECK WRAPPER ── */
+.deck{
+  width:100%;height:100vh;
+  position:relative;overflow:hidden;
+}
+
+/* ── SLIDES ── */
+.slide{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;
+  opacity:0;pointer-events:none;
+  transition:opacity 0.6s ease, transform 0.6s ease;
+  transform:translateX(60px);
+  overflow:hidden;
+}
+.slide.active{
+  opacity:1;pointer-events:auto;
+  transform:translateX(0);
+}
+.slide.exit{
+  opacity:0;transform:translateX(-60px);
+}
+
+/* ── CIRCUIT BACKGROUND ── */
+.circuit-bg{
+  position:absolute;inset:0;z-index:0;
+  opacity:0.18;
+}
+
+/* ── SCANLINE OVERLAY ── */
+.scanline{
+  position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.06) 2px,
+    rgba(0,0,0,0.06) 4px
+  );
+}
+
+/* ── CORNER MARKS ── */
+.corner{position:absolute;z-index:5;width:40px;height:40px;}
+.corner.tl{top:24px;left:24px;border-top:2px solid var(--cyan);border-left:2px solid var(--cyan);}
+.corner.tr{top:24px;right:24px;border-top:2px solid var(--cyan);border-right:2px solid var(--cyan);}
+.corner.bl{bottom:24px;left:24px;border-bottom:2px solid var(--cyan);border-left:2px solid var(--cyan);}
+.corner.br{bottom:24px;right:24px;border-bottom:2px solid var(--cyan);border-right:2px solid var(--cyan);}
+
+/* ── TOP BAR ── */
+.top-bar{
+  position:absolute;top:0;left:0;right:0;z-index:10;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 32px;
+  border-bottom:1px solid var(--border);
+  background:rgba(6,11,18,0.7);
+  backdrop-filter:blur(8px);
+}
+.tb-logo{
+  font-family:var(--ff-head);font-size:1.1rem;font-weight:900;
+  letter-spacing:0.25em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;gap:10px;
+}
+.tb-logo-mark{
+  width:22px;height:22px;
+  border:2px solid var(--cyan);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  position:relative;
+}
+.tb-logo-mark::after{
+  content:'';width:6px;height:6px;background:var(--cyan);border-radius:50%;
+}
+.tb-slide-id{
+  font-family:var(--ff-mono);font-size:0.72rem;color:var(--muted);
+  letter-spacing:0.1em;
+}
+.tb-status{
+  font-family:var(--ff-mono);font-size:0.68rem;
+  color:var(--cyan);letter-spacing:0.15em;
+  display:flex;align-items:center;gap:8px;
+}
+.tb-status::before{
+  content:'';width:6px;height:6px;border-radius:50%;background:var(--cyan);
+  animation:blink 1.6s infinite;
+}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.2;}}
+
+/* ── BOTTOM BAR ── */
+.bottom-bar{
+  position:absolute;bottom:0;left:0;right:0;z-index:10;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 32px;
+  border-top:1px solid var(--border);
+  background:rgba(6,11,18,0.7);
+  backdrop-filter:blur(8px);
+  font-family:var(--ff-mono);font-size:0.62rem;color:var(--muted);
+  letter-spacing:0.1em;
+}
+
+/* ── NAVIGATION ── */
+.nav-btns{
+  position:fixed;
+  bottom:50%;right:28px;
+  transform:translateY(50%);
+  z-index:1000;
+  display:flex;flex-direction:column;gap:10px;
+}
+.nav-btn{
+  width:40px;height:40px;
+  border:1px solid var(--border);
+  background:rgba(6,11,18,0.85);
+  color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;border-radius:4px;
+  font-size:1rem;
+  transition:all 0.2s;
+  backdrop-filter:blur(8px);
+}
+.nav-btn:hover{background:rgba(0,212,232,0.15);border-color:var(--cyan);}
+.nav-btn:disabled{opacity:0.25;cursor:default;}
+
+/* slide progress dots */
+.dots{
+  position:fixed;bottom:80px;left:50%;transform:translateX(-50%);
+  z-index:1000;display:flex;gap:6px;
+}
+.dot{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--muted);transition:all 0.3s;cursor:pointer;
+}
+.dot.on{background:var(--cyan);width:20px;border-radius:3px;}
+
+/* ══════════════════════════════════
+   SLIDE CONTENT LAYOUTS
+══════════════════════════════════ */
+
+/* ── SLIDE 1: COVER ── */
+.s-cover{
+  background:var(--bg);
+  align-items:center;justify-content:center;
+  text-align:center;
+}
+.s-cover .bg-grid{
+  position:absolute;inset:0;z-index:0;
+  background-image:
+    linear-gradient(rgba(0,212,232,0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,232,0.05) 1px, transparent 1px);
+  background-size:60px 60px;
+}
+.s-cover .bg-glow{
+  position:absolute;width:700px;height:700px;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  background:radial-gradient(ellipse,rgba(0,212,232,0.1) 0%,transparent 65%);
+  pointer-events:none;
+  animation:pulse 6s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{transform:translate(-50%,-50%) scale(1);}50%{transform:translate(-50%,-50%) scale(1.1);}}
+.s-cover .content{position:relative;z-index:5;}
+.cover-eyebrow{
+  font-family:var(--ff-mono);font-size:0.72rem;letter-spacing:0.3em;
+  text-transform:uppercase;color:var(--cyan);
+  margin-bottom:2rem;
+  display:flex;align-items:center;justify-content:center;gap:12px;
+}
+.cover-eyebrow::before,.cover-eyebrow::after{
+  content:'';width:50px;height:1px;background:var(--cyan);opacity:0.5;
+}
+.cover-title{
+  font-family:var(--ff-head);font-size:clamp(6rem,14vw,12rem);
+  font-weight:900;line-height:0.9;letter-spacing:0.05em;
+  color:var(--white);text-transform:uppercase;
+  text-shadow:0 0 60px rgba(0,212,232,0.3);
+  margin-bottom:1rem;
+}
+.cover-title span{color:var(--cyan);}
+.cover-sub{
+  font-family:var(--ff-head);font-size:clamp(1rem,2.5vw,1.6rem);
+  font-weight:400;letter-spacing:0.35em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:3rem;
+}
+.cover-tags{
+  display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;
+}
+.cover-tag{
+  font-family:var(--ff-mono);font-size:0.65rem;letter-spacing:0.15em;
+  text-transform:uppercase;color:var(--cyan);
+  border:1px solid var(--border);padding:6px 16px;border-radius:2px;
+  background:var(--cyan3);
+}
+
+/* ── SLIDE 2: PROBLEM ── */
+.s-two-col{
+  display:grid;grid-template-columns:1fr 1fr;
+  padding:80px 60px 60px;
+  gap:60px;align-items:center;
+  background:var(--bg2);
+}
+.slide-label{
+  font-family:var(--ff-mono);font-size:0.65rem;letter-spacing:0.25em;
+  text-transform:uppercase;color:var(--cyan);margin-bottom:1rem;
+  display:flex;align-items:center;gap:10px;
+}
+.slide-label::before{content:'//'; opacity:0.5;}
+.slide-h1{
+  font-family:var(--ff-head);font-size:clamp(2.5rem,4.5vw,4rem);
+  font-weight:800;line-height:1.05;text-transform:uppercase;
+  margin-bottom:1.5rem;color:var(--white);
+}
+.slide-h1 em{color:var(--cyan);font-style:normal;}
+.slide-body{font-size:0.95rem;color:var(--muted);line-height:1.75;margin-bottom:2rem;}
+
+.vs-box{
+  border:1px solid var(--border);border-radius:4px;overflow:hidden;
+}
+.vs-header{
+  display:grid;grid-template-columns:1fr 1fr;
+  border-bottom:1px solid var(--border);
+}
+.vs-col-head{
+  padding:12px 20px;
+  font-family:var(--ff-mono);font-size:0.7rem;letter-spacing:0.15em;
+  text-transform:uppercase;text-align:center;
+}
+.vs-col-head.old{color:var(--muted);background:rgba(255,255,255,0.02);}
+.vs-col-head.new{color:var(--cyan);background:var(--cyan3);}
+.vs-row{
+  display:grid;grid-template-columns:1fr 1fr;
+  border-bottom:1px solid rgba(255,255,255,0.04);
+}
+.vs-row:last-child{border-bottom:none;}
+.vs-cell{
+  padding:11px 20px;font-size:0.82rem;line-height:1.3;
+  display:flex;align-items:center;gap:8px;
+}
+.vs-cell.old{color:var(--muted);background:rgba(255,255,255,0.01);}
+.vs-cell.new{color:var(--white);background:rgba(0,212,232,0.04);}
+.vs-cell.new::before{content:'▶';color:var(--cyan);font-size:0.6rem;}
+.vs-cell.old::before{content:'✕';color:rgba(255,255,255,0.2);font-size:0.65rem;}
+
+.stat-row{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:1px;
+  background:var(--border);border:1px solid var(--border);border-radius:4px;overflow:hidden;
+  margin-top:auto;
+}
+.stat-cell{
+  background:var(--bg2);padding:20px 16px;text-align:center;
+}
+.stat-val{
+  font-family:var(--ff-head);font-size:2.5rem;font-weight:900;
+  color:var(--cyan);line-height:1;margin-bottom:4px;
+}
+.stat-lbl{font-size:0.72rem;color:var(--muted);line-height:1.4;}
+
+/* ── MODULE SLIDE ── */
+.s-modules{
+  padding:80px 60px 60px;
+  background:var(--bg);
+  display:block;
+}
+.modules-grid{
+  display:grid;grid-template-columns:repeat(5,1fr);
+  gap:2px;background:var(--border);
+  border:1px solid var(--border);border-radius:4px;overflow:hidden;
+  margin-top:2rem;
+}
+.mod-card{
+  background:var(--bg2);padding:28px 20px;
+  display:flex;flex-direction:column;gap:12px;
+  transition:background 0.2s;position:relative;
+  overflow:hidden;
+}
+.mod-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:var(--cyan);transform:scaleX(0);transform-origin:left;
+  transition:transform 0.3s;
+}
+.mod-card:hover::before{transform:scaleX(1);}
+.mod-card:hover{background:rgba(0,212,232,0.06);}
+.mod-num{font-family:var(--ff-mono);font-size:0.65rem;color:var(--cyan);letter-spacing:0.2em;}
+.mod-icon{font-size:1.6rem;margin:6px 0;}
+.mod-name{
+  font-family:var(--ff-head);font-size:1.1rem;font-weight:700;
+  text-transform:uppercase;color:var(--white);line-height:1.2;
+}
+.mod-desc{font-size:0.75rem;color:var(--muted);line-height:1.6;}
+.mod-tags{display:flex;flex-direction:column;gap:4px;margin-top:auto;}
+.mod-tag{
+  font-family:var(--ff-mono);font-size:0.58rem;letter-spacing:0.1em;
+  color:var(--cyan);background:var(--cyan3);border:1px solid var(--border);
+  padding:3px 8px;border-radius:2px;
+}
+
+/* ── FULL DARK SLIDE ── */
+.s-full{
+  padding:80px 60px 60px;
+  background:var(--bg);
+  display:block;
+}
+.full-grid-3{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:2px;background:var(--border);
+  border:1px solid var(--border);border-radius:4px;overflow:hidden;
+  margin-top:2rem;
+}
+.full-grid-2{
+  display:grid;grid-template-columns:repeat(2,1fr);
+  gap:2px;background:var(--border);
+  border:1px solid var(--border);border-radius:4px;overflow:hidden;
+  margin-top:2rem;
+}
+.grid-cell{
+  background:var(--bg2);padding:32px 28px;
+  transition:background 0.25s;position:relative;overflow:hidden;
+}
+.grid-cell:hover{background:var(--bg3);}
+.cell-accent{
+  width:40px;height:3px;background:var(--cyan);margin-bottom:1.5rem;
+}
+.cell-accent.amber{background:var(--amber);}
+.cell-accent.red{background:var(--red);}
+.cell-accent.green{background:var(--green);}
+.cell-num{font-family:var(--ff-mono);font-size:0.62rem;color:var(--muted);letter-spacing:0.2em;margin-bottom:10px;}
+.cell-icon{font-size:2rem;margin-bottom:14px;}
+.cell-title{
+  font-family:var(--ff-head);font-size:1.4rem;font-weight:800;
+  text-transform:uppercase;color:var(--white);margin-bottom:10px;line-height:1.15;
+}
+.cell-title em{color:var(--cyan);font-style:normal;}
+.cell-body{font-size:0.8rem;color:var(--muted);line-height:1.7;}
+.cell-list{margin-top:14px;display:flex;flex-direction:column;gap:7px;}
+.cell-list li{
+  display:flex;gap:8px;font-size:0.78rem;color:rgba(232,240,248,0.65);
+  line-height:1.4;
+}
+.cell-list li::before{content:'→';color:var(--cyan);flex-shrink:0;font-size:0.7rem;margin-top:1px;}
+
+/* ── KPI SLIDE ── */
+.s-kpis{
+  padding:80px 60px 60px;
+  background:var(--bg2);display:block;
+}
+.kpi-mega-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:2rem;
+}
+.kpi-left{display:flex;flex-direction:column;gap:16px;}
+.kpi-right{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.kpi-block{
+  background:var(--bg);border:1px solid var(--border);
+  border-radius:4px;padding:24px;position:relative;overflow:hidden;
+}
+.kpi-block::after{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--cyan),transparent);
+}
+.kpi-big{
+  font-family:var(--ff-head);font-size:3.5rem;font-weight:900;
+  color:var(--cyan);line-height:1;margin-bottom:4px;
+}
+.kpi-label{font-size:0.78rem;color:var(--muted);}
+.kpi-sub{font-size:0.72rem;color:var(--muted);margin-top:8px;font-family:var(--ff-mono);}
+.bar-wrap{margin-top:12px;}
+.bar-track{height:4px;background:rgba(255,255,255,0.07);border-radius:2px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--cyan2),var(--cyan));}
+.bar-labels{display:flex;justify-content:space-between;margin-top:5px;font-family:var(--ff-mono);font-size:0.6rem;color:var(--muted);}
+
+.flag-list{display:flex;flex-direction:column;gap:8px;margin-top:14px;}
+.flag-item{
+  display:flex;align-items:center;gap:10px;
+  font-size:0.78rem;color:var(--muted);
+}
+.flag-dot{
+  width:8px;height:8px;border-radius:50%;flex-shrink:0;
+}
+
+/* ── PREDICTION SLIDE ── */
+.s-predict{
+  display:grid;grid-template-columns:1fr 420px;
+  padding:80px 60px 60px;gap:50px;
+  background:var(--bg);
+}
+.predict-steps{display:flex;flex-direction:column;gap:0;margin-top:1.5rem;position:relative;}
+.predict-steps::before{
+  content:'';position:absolute;left:19px;top:24px;bottom:24px;
+  width:1px;background:linear-gradient(to bottom,var(--cyan),var(--cyan2),transparent);
+}
+.predict-step{display:flex;gap:20px;padding:16px 0;}
+.step-dot{
+  width:38px;height:38px;border-radius:50%;
+  border:2px solid var(--cyan);background:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--ff-head);font-size:1rem;font-weight:800;
+  color:var(--cyan);flex-shrink:0;
+  position:relative;z-index:1;
+}
+.step-content h4{
+  font-family:var(--ff-head);font-size:1.05rem;font-weight:700;
+  text-transform:uppercase;color:var(--white);margin-bottom:4px;
+}
+.step-content p{font-size:0.78rem;color:var(--muted);line-height:1.6;}
+
+.prob-panel{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:4px;padding:28px;
+  display:flex;flex-direction:column;gap:20px;
+  position:relative;overflow:hidden;
+  align-self:start;margin-top:70px;
+}
+.prob-panel::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--cyan),transparent);
+}
+.prob-title{
+  font-family:var(--ff-mono);font-size:0.65rem;letter-spacing:0.2em;
+  text-transform:uppercase;color:var(--cyan);margin-bottom:4px;
+}
+.prob-row{margin-bottom:12px;}
+.prob-label{
+  display:flex;justify-content:space-between;
+  font-size:0.78rem;color:var(--muted);margin-bottom:6px;
+}
+.prob-pct{color:var(--white);font-weight:600;}
+.prob-track{height:6px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;}
+.prob-fill{height:100%;border-radius:3px;}
+.models-list{display:flex;flex-direction:column;gap:6px;margin-top:4px;}
+.model-badge{
+  display:flex;align-items:center;gap:8px;
+  font-family:var(--ff-mono);font-size:0.62rem;color:var(--muted);letter-spacing:0.08em;
+}
+.model-badge::before{content:'◈';color:var(--cyan);font-size:0.55rem;}
+
+/* ── ALERTS SLIDE ── */
+.s-alerts{
+  padding:80px 60px 60px;
+  background:var(--bg2);display:block;
+}
+.alert-grid{
+  display:grid;grid-template-columns:1fr 1fr 1fr;
+  gap:16px;margin-top:2rem;
+}
+.alert-card{
+  border-radius:4px;padding:24px;
+  border:1px solid;position:relative;overflow:hidden;
+}
+.alert-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+}
+.alert-card.high{border-color:rgba(232,53,53,0.3);background:rgba(232,53,53,0.05);}
+.alert-card.high::before{background:var(--red);}
+.alert-card.medium{border-color:rgba(240,165,0,0.3);background:rgba(240,165,0,0.05);}
+.alert-card.medium::before{background:var(--amber);}
+.alert-card.low{border-color:rgba(0,212,232,0.3);background:rgba(0,212,232,0.05);}
+.alert-card.low::before{background:var(--cyan);}
+.alert-level{
+  font-family:var(--ff-mono);font-size:0.6rem;letter-spacing:0.2em;
+  text-transform:uppercase;margin-bottom:10px;
+}
+.alert-card.high .alert-level{color:var(--red);}
+.alert-card.medium .alert-level{color:var(--amber);}
+.alert-card.low .alert-level{color:var(--cyan);}
+.alert-title{
+  font-family:var(--ff-head);font-size:1.3rem;font-weight:800;
+  text-transform:uppercase;color:var(--white);margin-bottom:8px;line-height:1.15;
+}
+.alert-body{font-size:0.78rem;color:var(--muted);line-height:1.65;}
+
+.flow-wrap{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:0;
+  border:1px solid var(--border);border-radius:4px;overflow:hidden;
+  background:var(--border);margin-top:16px;
+}
+.flow-step{
+  background:var(--bg);padding:18px 16px;text-align:center;
+  position:relative;
+}
+.flow-step::after{
+  content:'→';
+  position:absolute;right:-8px;top:50%;transform:translateY(-50%);
+  color:var(--cyan);font-size:0.9rem;z-index:1;
+}
+.flow-step:last-child::after{display:none;}
+.flow-num{font-family:var(--ff-mono);font-size:0.6rem;color:var(--cyan);margin-bottom:6px;}
+.flow-label{font-family:var(--ff-head);font-size:0.95rem;font-weight:700;text-transform:uppercase;color:var(--white);}
+
+/* ── ADVANTAGE SLIDE ── */
+.s-adv{
+  padding:80px 60px 60px;background:var(--bg);display:block;
+}
+.adv-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  gap:2px;background:var(--border);
+  border:1px solid var(--border);border-radius:4px;overflow:hidden;
+  margin-top:2rem;
+}
+.adv-card{
+  background:var(--bg2);padding:30px 22px;
+  transition:background 0.2s;
+}
+.adv-card:hover{background:rgba(0,212,232,0.05);}
+.adv-icon{font-size:2rem;margin-bottom:16px;}
+.adv-title{
+  font-family:var(--ff-head);font-size:1.2rem;font-weight:800;
+  text-transform:uppercase;color:var(--cyan);margin-bottom:8px;
+}
+.adv-body{font-size:0.78rem;color:var(--muted);line-height:1.7;}
+
+/* ── COVER SLIDE (last) ── */
+.s-cta{
+  background:var(--bg);
+  align-items:center;justify-content:center;
+  text-align:center;
+}
+.cta-lines{
+  position:absolute;inset:0;z-index:0;
+  background:
+    linear-gradient(rgba(0,212,232,0.04) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,212,232,0.04) 1px,transparent 1px);
+  background-size:40px 40px;
+}
+.cta-glow{
+  position:absolute;width:600px;height:600px;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  background:radial-gradient(ellipse,rgba(0,212,232,0.12) 0%,transparent 65%);
+  pointer-events:none;
+  animation:pulse 6s ease-in-out infinite;
+}
+.cta-content{position:relative;z-index:5;}
+.cta-h1{
+  font-family:var(--ff-head);font-size:clamp(3rem,7vw,7rem);
+  font-weight:900;text-transform:uppercase;line-height:0.95;
+  color:var(--white);text-shadow:0 0 60px rgba(0,212,232,0.25);
+  margin-bottom:1.5rem;
+}
+.cta-h1 em{color:var(--cyan);font-style:normal;display:block;}
+.cta-sub{
+  font-family:var(--ff-mono);font-size:0.8rem;letter-spacing:0.2em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:3rem;
+}
+.cta-btns{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;}
+.cta-btn{
+  font-family:var(--ff-head);font-size:1rem;font-weight:700;
+  letter-spacing:0.15em;text-transform:uppercase;
+  padding:14px 36px;border-radius:2px;cursor:default;
+}
+.cta-btn.primary{background:var(--cyan);color:var(--bg);}
+.cta-btn.outline{border:1px solid var(--cyan);color:var(--cyan);}
+
+/* ── ANIMATIONS ── */
+.slide.active .anim-up{
+  animation:slideUp 0.7s ease both;
+}
+.slide.active .anim-up:nth-child(1){animation-delay:0.1s;}
+.slide.active .anim-up:nth-child(2){animation-delay:0.2s;}
+.slide.active .anim-up:nth-child(3){animation-delay:0.3s;}
+.slide.active .anim-up:nth-child(4){animation-delay:0.4s;}
+@keyframes slideUp{
+  from{opacity:0;transform:translateY(22px);}
+  to{opacity:1;transform:none;}
+}
+
+/* ── KEYBOARD HINT ── */
+.key-hint{
+  position:fixed;bottom:28px;left:50%;transform:translateX(-50%);
+  font-family:var(--ff-mono);font-size:0.6rem;color:rgba(232,240,248,0.2);
+  letter-spacing:0.12em;z-index:1000;pointer-events:none;
+}
+</style>
+</head>
+<body>
+
+<div class="deck" id="deck">
+
+<!-- ═══════════════════════════════
+     SLIDE 1 — COVER
+═══════════════════════════════ -->
+<div class="slide s-cover active" id="s1">
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+  <canvas class="circuit-bg" id="cv1"></canvas>
+  <div class="scanline"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <div class="top-bar">
+    <div class="tb-logo"><div class="tb-logo-mark"></div>PANOPTIC INTELLIGENCE</div>
+    <div class="tb-slide-id">DOC-APOLO-2025 // CONFIDENCIAL</div>
+    <div class="tb-status">SISTEMA ACTIVO</div>
+  </div>
+
+  <div class="content">
+    <div class="cover-eyebrow anim-up">Sistema de Inteligencia Política</div>
+    <div class="cover-title anim-up">AP<span>O</span>LO</div>
+    <div class="cover-sub anim-up">Centro de Mando Electoral · México</div>
+    <div class="cover-tags anim-up">
+      <span class="cover-tag">Análisis Predictivo</span>
+      <span class="cover-tag">Inteligencia Territorial</span>
+      <span class="cover-tag">Decisiones Estratégicas</span>
+      <span class="cover-tag">Tiempo Real</span>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <span>PANOPTIC INTELLIGENCE · 2025</span>
+    <span>CONFIDENCIAL — USO RESTRINGIDO</span>
+    <span>01 / 10</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════
+     SLIDE 2 — EL PROBLEMA
+═══════════════════════════════ -->
+<div class="slide" id="s2">
+  <canvas class="circuit-bg" id="cv2"></canvas>
+  <div class="scanline"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <div class="top-bar">
+    <div class="tb-logo"><div class="tb-logo-mark"></div>APOLO</div>
+    <div class="tb-slide-id">SECCIÓN 1 // CONTEXTO ESTRATÉGICO</div>
+    <div class="tb-status">SISTEMA ACTIVO</div>
+  </div>
+
+  <div class="s-two-col" style="padding-top:90px;">
+    <div>
+      <div class="slide-label anim-up">El problema que resolvemos</div>
+      <h1 class="slide-h1 anim-up">La política<br/>ya no se gana<br/><em>con intuición</em></h1>
+      <p class="slide-body anim-up">
+        En el entorno político actual, la <strong style="color:var(--white)">abundancia de datos no equivale a inteligencia</strong>. Existe una brecha crítica entre la información disponible y la capacidad real de convertirla en decisiones estratégicas.
+      </p>
+      <div class="stat-row anim-up">
+        <div class="stat-cell">
+          <div class="stat-val">500+</div>
+          <div class="stat-lbl">Distritos electorales sin análisis granular</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-val">72h</div>
+          <div class="stat-lbl">Tiempo promedio de reacción tradicional</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-val">60%</div>
+          <div class="stat-lbl">Recursos políticos mal asignados sin datos</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="vs-box anim-up">
+        <div class="vs-header">
+          <div class="vs-col-head old">Modelo Tradicional</div>
+          <div class="vs-col-head new">Sistema APOLO</div>
+        </div>
+        <div class="vs-row">
+          <div class="vs-cell old">Opinión subjetiva</div>
+          <div class="vs-cell new">Evidencia empírica</div>
+        </div>
+        <div class="vs-row">
+          <div class="vs-cell old">Reacción tardía</div>
+          <div class="vs-cell new">Anticipación estratégica</div>
+        </div>
+        <div class="vs-row">
+          <div class="vs-cell old">Estrategia generalizada</div>
+          <div class="vs-cell new">Segmentación quirúrgica</div>
+        </div>
+        <div class="vs-row">
+          <div class="vs-cell old">Información periódica</div>
+          <div class="vs-cell new">Monitoreo continuo 24/7</div>
+        </div>
+        <div class="vs-row">
+          <div class="vs-cell old">Visión parcial del territorio</div>
+          <div class="vs-cell new">Cobertura total 32 estados</div>
+        </div>
+        <div class="vs-row">
+          <div class="vs-cell old">Intuición política</div>
+          <div class="vs-cell new">Modelación probabilística</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <span>PANOPTIC INTELLIGENCE · 2025</span>
+    <span>CONTEXTO ESTRATÉGICO</span>
+    <span>02 / 10</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════
+     SLIDE 3 — QUÉ ES APOLO
+═══════════════════════════════ -->
+<div class="slide s-modules" id="s3">
+  <canvas class="circuit-bg" id="cv3"></canvas>
+  <div class="scanline"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <div class="top-bar">
+    <div class="tb-logo"><div class="tb-logo-mark"></div>APOLO</div>
+    <div class="tb-slide-id">SECCIÓN 2 // ARQUITECTURA DEL SISTEMA</div>
+    <div class="tb-status">SISTEMA ACTIVO</div>
+  </div>
+
+  <div style="padding-top:24px;position:relative;z-index:5;">
+    <div class="slide-label anim-up">Arquitectura modular de datos</div>
+    <h1 class="slide-h1 anim-up" style="font-size:2.5rem">5 módulos. <em>Un solo sistema de mando.</em></h1>
+
+    <div class="modules-grid anim-up">
+      <div class="mod-card">
+        <div class="mod-num">MÓDULO 01</div>
+        <div class="mod-icon">📡</div>
+        <div class="mod-name">Captura<br/>de datos</div>
+        <div class="mod-desc">Recolección de datos heterogéneos desde múltiples fuentes simultáneas con validación inicial.</div>
+        <div class="mod-tags">
+          <div class="mod-tag">APIs oficiales</div>
+          <div class="mod-tag">Web scraping</div>
+          <div class="mod-tag">Campo territorial</div>
+        </div>
+      </div>
+      <div class="mod-card">
+        <div class="mod-num">MÓDULO 02</div>
+        <div class="mod-icon">⚙️</div>
+        <div class="mod-name">Procesamiento<br/>y normalización</div>
+        <div class="mod-desc">Limpieza, estandarización y enriquecimiento. Convierte datos crudos en información estructurada.</div>
+        <div class="mod-tags">
+          <div class="mod-tag">Data cleaning</div>
+          <div class="mod-tag">Normalización</div>
+          <div class="mod-tag">Enriquecimiento</div>
+        </div>
+      </div>
+      <div class="mod-card">
+        <div class="mod-num">MÓDULO 03</div>
+        <div class="mod-icon">🧩</div>
+        <div class="mod-name">Clasificación<br/>y categorización</div>
+        <div class="mod-desc">Sistema híbrido con reglas heurísticas y ML supervisado. Estructura la información política relevante.</div>
+        <div class="mod-tags">
+          <div class="mod-tag">Machine learning</div>
+          <div class="mod-tag">Etiquetado</div>
+          <div class="mod-tag">Jerarquización</div>
+        </div>
+      </div>
+      <div class="mod-card">
+        <div class="mod-num">MÓDULO 04</div>
+        <div class="mod-icon">📊</div>
+        <div class="mod-name">Análisis<br/>multivariable</div>
+        <div class="mod-desc">Correlación, clustering y análisis de tendencias. Identifica patrones complejos en el comportamiento electoral.</div>
+        <div class="mod-tags">
+          <div class="mod-tag">Correlación</div>
+          <div class="mod-tag">Clustering</div>
+          <div class="mod-tag">Tendencias</div>
+        </div>
+      </div>
+      <div class="mod-card">
+        <div class="mod-num">MÓDULO 05</div>
+        <div class="mod-icon">🖥️</div>
+        <div class="mod-name">Visualización<br/>y decisión</div>
+        <div class="mod-desc">Dashboards geoespaciales, alertas y KPIs. Convierte inteligencia en decisiones estratégicas accionables.</div>
+        <div class="mod-tags">
+          <div class="mod-tag">GIS mapas</div>
+          <div class="mod-tag">Dashboards</div>
+          <div class="mod-tag">Alertas</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <span>PANOPTIC INTELLIGENCE · 2025</span>
+    <span>ARQUITECTURA DEL SISTEMA</span>
+    <span>03 / 10</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════
+     SLIDE 4 — SERVICIOS ELECTORALES
+═══════════════════════════════ -->
+<div class="slide s-full" id="s4">
+  <canvas class="circuit-bg" id="cv4"></canvas>
+  <div class="scanline"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <div class="top-bar">
+    <div class="tb-logo"><div class="tb-logo-mark"></div>APOLO</div>
+    <div class="tb-slide-id">SECCIÓN 3 // COBERTURA ELECTORAL</div>
+    <div class="tb-status">SISTEMA ACTIVO</div>
+  </div>
+
+  <div style="padding-top:24px;position:relative;z-index:5;">
+    <div class="slide-label anim-up">Procesos electorales cubiertos</div>
+    <h1 class="slide-h1 anim-up" style="font-size:2.4rem">Inteligencia para <em>cada proceso democrático</em></h1>
+
+    <div class="full-grid-2 anim-up">
+      <div class="grid-cell">
+        <div class="cell-accent"></div>
+        <div class="cell-icon">🗳️</div>
+        <div class="cell-title">Elecciones <em>Presidenciales</em></div>
+        <div class="cell-body">Modelado nacional de intención de voto, simulaciones de escenarios y proyecciones con intervalos de confianza estadísticos.</div>
+        <ul class="cell-list">
+          <li>Seguimiento diario de intención de voto por estado</li>
+          <li>Análisis de coaliciones y voto dividido</li>
+          <li>PREP y conteo rápido con proyección en tiempo real</li>
+          <li>Sentiment analysis en redes sociales + medios</li>
+        </ul>
+      </div>
+      <div class="grid-cell">
+        <div class="cell-accent amber"></div>
+        <div class="cell-icon">🏛️</div>
+        <div class="cell-title">Diputaciones <em>Federales</em></div>
+        <div class="cell-body">Análisis de los 500 distritos electorales: 300 de mayoría relativa + 200 de representación proporcional.</div>
+        <ul class="cell-list">
+          <li>Análisis granular por sección electoral</li>
+          <li>Proyección de composición de la Cámara</li>
+          <li>Identificación de distritos competidos y seguros</li>
+          <li>Historial electoral desde 2017 integrado</li>
+        </ul>
+      </div>
+      <div class="grid-cell">
+        <div class="cell-accent red"></div>
+        <div class="cell-icon">⚖️</div>
+        <div class="cell-title">Senado de la <em>República</em></div>
+        <div class="cell-body">Seguimiento de los 128 escaños: mayoría relativa, primera minoría y representación proporcional.</div>
+        <ul class="cell-list">
+          <li>Proyección de 64 senadores por MR (2 x estado)</li>
+          <li>Análisis de mayorías calificadas y coaliciones</li>
+          <li>Tendencias por entidad federativa</li>
+          <li>Escenarios de correlación de fuerzas</li>
+        </ul>
+      </div>
+      <div class="grid-cell">
+        <div class="cell-accent green"></div>
+        <div class="cell-icon">🔎</div>
+        <div class="cell-title">Jueces y <em>Magistrados</em></div>
+        <div class="cell-body">Análisis especializado de la elección popular de juzgadores — la reforma judicial más profunda en décadas.</div>
+        <ul class="cell-list">
+          <li>Base de datos completa de candidatos al PJ</li>
+          <li>Percepción pública por circuito judicial</li>
+          <li>Seguimiento ante el TEPJF e INE</li>
+          <li>Proyección de resultados por circuito</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <span>PANOPTIC INTELLIGENCE · 2025</span>
+    <span>COBERTURA ELECTORAL</span>
+    <span>04 / 10</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════
+     SLIDE 5 — PREDICCIÓN
+═══════════════════════════════ -->
+<div class="slide" id="s5">
+  <canvas class="circuit-bg" id="cv5"></canvas>
+  <div class="scanline"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <div class="top-bar">
+    <div class="tb-logo"><div class="tb-logo-mark"></div>APOLO</div>
+    <div class="tb-slide-id">SECCIÓN 4 // MOTOR DE PREDICCIÓN</div>
+    <div class="tb-status">SISTEMA ACTIVO</div>
+  </div>
+
+  <div class="s-predict" style="padding-top:90px;">
+    <div>
+      <div class="slide-label anim-up">Motor de predicción probabilística</div>
+      <h1 class="slide-h1 anim-up" style="font-size:2.6rem">No adivina.<br/><em>Modela futuros.</em></h1>
+
+      <div class="predict-steps anim-up">
+        <div class="predict-step">
+          <div class="step-dot">1</div>
+          <div class="step-content">
+            <h4>Historial electoral 2017–2025</h4>
+            <p>Línea base estructural del comportamiento electoral por municipio, distrito y sección. Persistencia de patrones validada.</p>
+          </div>
+        </div>
+        <div class="predict-step">
+          <div class="step-dot">2</div>
+          <div class="step-content">
+            <h4>Tendencias de percepción en tiempo real</h4>
+            <p>Opinión pública, sentimiento en medios y redes sociales. Variables dinámicas que capturan el estado actual del electorado.</p>
+          </div>
+        </div>
+        <div class="predict-step">
+          <div class="step-dot">3</div>
+          <div class="step-content">
+            <h4>Variables socioeconómicas + territoriales</h4>
+            <p>Datos INEGI, CONAPO e INE integrados. Correlación entre condiciones territoriales y comportamiento electoral.</p>
+          </div>
+        </div>
+        <div class="predict-step">
+          <div class="step-dot">4</div>
+          <div class="step-content">
+            <h4>Modelo ensemble (combinado)</h4>
+            <p>Regresión logística + Bayesiano + ARIMA + Random Forest. No un solo modelo, sino el mejor resultado combinado.</p>
+          </div>
+        </div>
+        <div class="predict-step">
+          <div class="step-dot">5</div>
+          <div class="step-content">
+            <h4>Intervalo de confianza explícito</h4>
+            <p>No se entrega un número aislado. Se entrega una estructura probabilística completa con rango e incertidumbre.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="prob-panel anim-up">
+      <div class="prob-title">// Simulación de proyección electoral</div>
+
+      <div class="prob-row">
+        <div class="prob-label"><span>Partido A</span><span class="prob-pct">62% ± 4%</span></div>
+        <div class="prob-track"><div class="prob-fill" style="width:62%;background:linear-gradient(90deg,var(--cyan2),var(--cyan));"></div></div>
+      </div>
+      <div class="prob-row">
+        <div class="prob-label"><span>Partido B</span><span class="prob-pct">28% ± 5%</span></div>
+        <div class="prob-track"><div class="prob-fill" style="width:28%;background:linear-gradient(90deg,#e83535,#ff6b6b);"></div></div>
+      </div>
+      <div class="prob-row">
+        <div class="prob-label"><span>Partido C</span><span class="prob-pct">10% ± 3%</span></div>
+        <div class="prob-track"><div class="prob-fill" style="width:10%;background:linear-gradient(90deg,#f0a500,#ffd166);"></div></div>
+      </div>
+
+      <div style="height:1px;background:var(--border);"></div>
+
+      <div>
+        <div class="prob-title">// Modelos utilizados</div>
+        <div class="models-list">
+          <div class="model-badge">Regresión Logística Multivariable</div>
+          <div class="model-badge">Modelos Bayesianos Adaptativos</div>
+          <div class="model-badge">Series Temporales ARIMA</div>
+          <div class="model-badge">Random Forest Clasificador</div>
+          <div class="model-badge">Simulación Monte Carlo</div>
+        </div>
+      </div>
+
+      <div style="height:1px;background:var(--border);"></div>
+
+      <div>
+        <div class="prob-title">// Precisión comprobada</div>
+        <div style="font-family:var(--ff-head);font-size:3rem;font-weight:900;color:var(--cyan);line-height:1;">96%</div>
+        <div style="font-size:0.72rem;color:var(--muted);margin-top:4px;">Precisión promedio últimas 8 elecciones federales</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <span>PANOPTIC INTELLIGENCE · 2025</span>
+    <span>MOTOR DE PREDICCIÓN</span>
+    <span>05 / 10</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════
+     SLIDE 6 — GEOINTELIGENCIA
+═══════════════════════════════ -->
+<div class="slide s-full" id="s6">
+  <canvas class="circuit-bg" id="cv6"></canvas>
+  <div class="scanline"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <div class="top-bar">
+    <div class="tb-logo"><div class="tb-logo-mark"></div>APOLO</div>
+    <div class="tb-slide-id">SECCIÓN 5 // GEOINTELIGENCIA TERRITORIAL</div>
+    <div class="tb-status">SISTEMA ACTIVO</div>
+  </div>
+
+  <div style="padding-top:24px;position:relative;z-index:5;">
+    <div class="slide-label anim-up">Inteligencia geoespacial aplicada</div>
+    <h1 class="slide-h1 anim-up" style="font-size:2.4rem">Ver el territorio.<br/><em>Controlar el tablero.</em></h1>
+
+    <div class="full-grid-3 anim-up">
+      <div class="grid-cell">
+        <div class="cell-num">CAP. 01</div>
+        <div class="cell-icon">🗺️</div>
+        <div class="cell-title">Mapas<br/><em>electorales</em></div>
+        <div class="cell-body">Visualización por estado, municipio, distrito y sección electoral (67,000+ secciones). Coloreado por partido, margen y tendencia.</div>
+        <ul class="cell-list">
+          <li>Resolución hasta sección electoral</li>
+          <li>Historial superpuesto 2017–2025</li>
+          <li>Comparación multi-elección</li>
+        </ul>
+      </div>
+      <div class="grid-cell">
+        <div class="cell-num">CAP. 02</div>
+        <div class="cell-icon">🎯</div>
+        <div class="cell-title">Secciones de<br/><em>oportunidad</em></div>
+        <div class="cell-body">Identificación automática de territorios con mayor potencial de ganancia o riesgo de pérdida. Priorización de recursos.</div>
+        <ul class="cell-list">
+          <li>Scoring de oportunidad por sección</li>
+          <li>Análisis de voto cruzado</li>
+          <li>Brechas por variables socioeconómicas</li>
+        </ul>
+      </div>
+      <div class="grid-cell">
+        <div class="cell-num">CAP. 03</div>
+        <div class="cell-icon">⚠️</div>
+        <div class="cell-title">Zonas de<br/><em>riesgo</em></div>
+        <div class="cell-body">Detección de focos rojos: territorios con desgaste, negatividad creciente o volatilidad electoral elevada.</div>
+        <ul class="cell-list">
+          <li>Alertas georreferenciadas</li>
+          <li>Indicadores de riesgo en tiempo real</li>
+          <li>Recomendaciones de intervención</li>
+        </ul>
+      </div>
+      <div class="grid-cell">
+        <div class="cell-num">CAP. 04</div>
+        <div class="cell-icon">📡</div>
+        <div class="cell-title">Radar de<br/><em>medios</em></div>
+        <div class="cell-body">Monitoreo de 2M+ fuentes digitales. Noticias, redes sociales y declaraciones procesadas con NLP en español.</div>
+        <ul class="cell-list">
+          <li>Análisis de sentimiento por municipio</li>
+          <li>Tendencias mediáticas en tiempo real</li>
+          <li>Detección de narrativas negativas</li>
+        </ul>
+      </div>
+      <div class="grid-cell">
+        <div class="cell-num">CAP. 05</div>
+        <div class="cell-icon">🤖</div>
+        <div class="cell-title">IA<br/><em>conversacional</em></div>
+        <div class="cell-body">Módulo de preguntas rápidas: consultas en lenguaje natural sobre cualquier municipio o distrito. Respuesta instantánea.</div>
+        <ul class="cell-list">
+          <li>"¿Cuál es el riesgo en Municipio X?"</li>
+          <li>"¿Qué hacemos en Huixquilucan?"</li>
+          <li>Diagnóstico automático contextual</li>
+        </ul>
+      </div>
+      <div class="grid-cell">
+        <div class="cell-num">CAP. 06</div>
+        <div class="cell-icon">📋</div>
+        <div class="cell-title">Encuestas<br/><em>sintéticas</em></div>
+        <div class="cell-body">Sistema de encuestas integrado con análisis de resultados por bloque temático: gobernanza, seguridad, percepción.</div>
+        <ul class="cell-list">
+          <li>Panel propio de 50,000+ ciudadanos</li>
+          <li>Resultados por sección y candidato</li>
+          <li>Integración automática al modelo</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <span>PANOPTIC INTELLIGENCE · 2025</span>
+    <span>GEOINTELIGENCIA TERRITORIAL</span>
+    <span>06 / 10</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════
+     SLIDE 7 — KPIs
+═══════════════════════════════ -->
+<div class="slide s-kpis" id="s7">
+  <canvas class="circuit-bg" id="cv7"></canvas>
+  <div class="scanline"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <div class="top-bar">
+    <div class="tb-logo"><div class="tb-logo-mark"></div>APOLO</div>
+    <div class="tb-slide-id">SECCIÓN 6 // MÉTRICAS E INDICADORES</div>
+    <div class="tb-status">SISTEMA ACTIVO</div>
+  </div>
+
+  <div style="padding-top:24px;position:relative;z-index:5;">
+    <div class="slide-label anim-up">Sistema de métricas e indicadores (KPIs)</div>
+    <h1 class="slide-h1 anim-up" style="font-size:2.4rem">Todo medido.<br/><em>Todo accionable.</em></h1>
+
+    <div class="kpi-mega-grid anim-up">
+      <div class="kpi-left">
+        <div class="kpi-block">
+          <div style="font-family:var(--ff-mono);font-size:0.62rem;color:var(--muted);letter-spacing:0.15em;margin-bottom:12px;">// ÍNDICE DE PROYECCIÓN CIUDADANA</div>
+          <div class="kpi-big">78.4</div>
+          <div class="kpi-label">Índice de Proyección Ciudadana (IPC) — Distrito seleccionado</div>
+          <div class="bar-wrap">
+            <div class="bar-track"><div class="bar-fill" style="width:78%;"></div></div>
+            <div class="bar-labels"><span>0</span><span>50 (base)</span><span>100</span></div>
+          </div>
+          <div class="flag-list">
+            <div class="flag-item"><div class="flag-dot" style="background:var(--green)"></div>Sentimiento positivo: 64%</div>
+            <div class="flag-item"><div class="flag-dot" style="background:var(--amber)"></div>Movilización estimada: moderada</div>
+            <div class="flag-item"><div class="flag-dot" style="background:var(--cyan)"></div>Cobertura territorial: 91%</div>
+          </div>
+        </div>
+        <div class="kpi-block">
+          <div style="font-family:var(--ff-mono);font-size:0.62rem;color:var(--muted);letter-spacing:0.15em;margin-bottom:12px;">// TENDENCIA DE APROBACIÓN — 90 DÍAS</div>
+          <svg width="100%" height="60" viewBox="0 0 400 60">
+            <polyline points="0,45 40,42 80,38 120,40 160,32 200,28 240,24 280,20 320,18 360,14 400,10" fill="none" stroke="rgba(0,212,232,0.3)" stroke-width="1"/>
+            <polyline points="0,45 40,42 80,38 120,40 160,32 200,28 240,24 280,20 320,18 360,14 400,10" fill="none" stroke="var(--cyan)" stroke-width="2.5" stroke-dasharray="0"/>
+            <circle cx="400" cy="10" r="4" fill="var(--cyan)"/>
+          </svg>
+          <div style="display:flex;justify-content:space-between;font-family:var(--ff-mono);font-size:0.6rem;color:var(--muted);margin-top:4px;">
+            <span>Ene 2025</span><span>Mar 2025</span><span>Abr 2025</span>
+          </div>
+          <div style="margin-top:8px;font-size:0.8rem;color:var(--green);">↑ +14.2pts tendencia positiva en 90 días</div>
+        </div>
+      </div>
+
+      <div class="kpi-right">
+        <div class="kpi-block">
+          <div style="font-family:var(--ff-mono);font-size:0.58rem;color:var(--muted);letter-spacing:0.12em;margin-bottom:8px;">PENETRACIÓN POLÍTICA</div>
+          <div class="kpi-big" style="font-size:2.5rem;">91%</div>
+          <div class="kpi-label">Cobertura territorial activa</div>
+        </div>
+        <div class="kpi-block">
+          <div style="font-family:var(--ff-mono);font-size:0.58rem;color:var(--muted);letter-spacing:0.12em;margin-bottom:8px;">RIESGO TERRITORIAL</div>
+          <div class="kpi-big" style="font-size:2.5rem;color:var(--amber);">BAJO</div>
+          <div class="kpi-label">Índice agregado de riesgo político</div>
+        </div>
+        <div class="kpi-block">
+          <div style="font-family:var(--ff-mono);font-size:0.58rem;color:var(--muted);letter-spacing:0.12em;margin-bottom:8px;">SENTIMIENTO NETO</div>
+          <div class="kpi-big" style="font-size:2.5rem;color:var(--green);">+64</div>
+          <div class="kpi-label">NPS político neto (positivo − negativo)</div>
+        </div>
+        <div class="kpi-block">
+          <div style="font-family:var(--ff-mono);font-size:0.58rem;color:var(--muted);letter-spacing:0.12em;margin-bottom:8px;">COMPETITIVIDAD</div>
+          <div class="kpi-big" style="font-size:2.5rem;color:var(--red);">ALTA</div>
+          <div class="kpi-label">3 distritos en disputa activa</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <span>PANOPTIC INTELLIGENCE · 2025</span>
+    <span>MÉTRICAS E INDICADORES</span>
+    <span>07 / 10</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════
+     SLIDE 8 — ALERTAS
+═══════════════════════════════ -->
+<div class="slide s-alerts" id="s8">
+  <canvas class="circuit-bg" id="cv8"></canvas>
+  <div class="scanline"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <div class="top-bar">
+    <div class="tb-logo"><div class="tb-logo-mark"></div>APOLO</div>
+    <div class="tb-slide-id">SECCIÓN 7 // SISTEMA DE ALERTAS</div>
+    <div class="tb-status">SISTEMA ACTIVO</div>
+  </div>
+
+  <div style="padding-top:24px;position:relative;z-index:5;">
+    <div class="slide-label anim-up">Detección temprana y toma de decisiones</div>
+    <h1 class="slide-h1 anim-up" style="font-size:2.4rem">Actuar antes.<br/><em>No reaccionar después.</em></h1>
+
+    <div class="alert-grid anim-up">
+      <div class="alert-card high">
+        <div class="alert-level">⚡ ALERTA CRÍTICA</div>
+        <div class="alert-title">Incremento de negatividad</div>
+        <div class="alert-body">Detección de incremento estadísticamente significativo en sentimiento negativo hacia el candidato o partido. Umbral superado: +2σ en 72h.</div>
+        <div style="margin-top:14px;font-family:var(--ff-mono);font-size:0.62rem;color:var(--red);">→ Acción: intervención mediática inmediata</div>
+      </div>
+      <div class="alert-card medium">
+        <div class="alert-level">⚠ ALERTA MODERADA</div>
+        <div class="alert-title">Cambio abrupto de tendencia</div>
+        <div class="alert-body">Variación súbita en la intención de voto o percepción pública en un territorio específico. Posible evento exógeno o narrativa emergente.</div>
+        <div style="margin-top:14px;font-family:var(--ff-mono);font-size:0.62rem;color:var(--amber);">→ Acción: análisis territorial focalizado</div>
+      </div>
+      <div class="alert-card low">
+        <div class="alert-level">◉ ALERTA ESTRATÉGICA</div>
+        <div class="alert-title">Oportunidad territorial</div>
+        <div class="alert-body">Identificación de zona con baja activación pero alto potencial de captación. Brecha de oportunidad estadísticamente relevante.</div>
+        <div style="margin-top:14px;font-family:var(--ff-mono);font-size:0.62rem;color:var(--cyan);">→ Acción: despliegue de recursos</div>
+      </div>
+    </div>
+
+    <div class="flow-wrap anim-up" style="margin-top:20px;">
+      <div class="flow-step">
+        <div class="flow-num">PASO 01</div>
+        <div class="flow-label">Detección</div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">PASO 02</div>
+        <div class="flow-label">Clasificación</div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">PASO 03</div>
+        <div class="flow-label">Priorización</div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">PASO 04</div>
+        <div class="flow-label">Acción</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <span>PANOPTIC INTELLIGENCE · 2025</span>
+    <span>SISTEMA DE ALERTAS</span>
+    <span>08 / 10</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════
+     SLIDE 9 — VENTAJAS
+═══════════════════════════════ -->
+<div class="slide s-adv" id="s9">
+  <canvas class="circuit-bg" id="cv9"></canvas>
+  <div class="scanline"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <div class="top-bar">
+    <div class="tb-logo"><div class="tb-logo-mark"></div>APOLO</div>
+    <div class="tb-slide-id">SECCIÓN 8 // VENTAJAS COMPETITIVAS</div>
+    <div class="tb-status">SISTEMA ACTIVO</div>
+  </div>
+
+  <div style="padding-top:24px;position:relative;z-index:5;">
+    <div class="slide-label anim-up">Por qué APOLO no tiene competencia</div>
+    <h1 class="slide-h1 anim-up" style="font-size:2.4rem">Superioridad<br/><em>informacional.</em></h1>
+
+    <div class="adv-grid anim-up">
+      <div class="adv-card">
+        <div class="adv-icon">⚡</div>
+        <div class="adv-title">Velocidad de decisión</div>
+        <div class="adv-body">Reduce el tiempo entre evento → detección → análisis → decisión de días a minutos. En política, quien actúa antes, gana.</div>
+      </div>
+      <div class="adv-card">
+        <div class="adv-icon">🎯</div>
+        <div class="adv-title">Precisión quirúrgica</div>
+        <div class="adv-body">Identificación exacta de dónde intervenir, qué variable está fallando y qué acción tiene mayor impacto. Cero recursos desperdiciados.</div>
+      </div>
+      <div class="adv-card">
+        <div class="adv-icon">🔭</div>
+        <div class="adv-title">Visión total del territorio</div>
+        <div class="adv-body">Cobertura sistemática de los 32 estados. Elimina la fragmentación informativa. Visibilidad completa del tablero político.</div>
+      </div>
+      <div class="adv-card">
+        <div class="adv-icon">🔒</div>
+        <div class="adv-title">Confidencialidad total</div>
+        <div class="adv-body">Cifrado AES-256, NDA institucional, compartimentación por cliente. Información estratégica blindada en todo momento.</div>
+      </div>
+      <div class="adv-card">
+        <div class="adv-icon">🧩</div>
+        <div class="adv-title">Integración total</div>
+        <div class="adv-body">Encuestas + medios + territorio + datos oficiales en un solo sistema. Coherencia estratégica que las consultoras tradicionales no pueden ofrecer.</div>
+      </div>
+      <div class="adv-card">
+        <div class="adv-icon">📈</div>
+        <div class="adv-title">Capacidad predictiva</div>
+        <div class="adv-body">Anticipación de escenarios. Simulación de consecuencias. Evaluación de riesgos futuros antes de que ocurran.</div>
+      </div>
+      <div class="adv-card">
+        <div class="adv-icon">🚧</div>
+        <div class="adv-title">Barrera de entrada</div>
+        <div class="adv-body">No es replicable fácilmente. Requiere integración de datos, modelos, infraestructura y conocimiento interdisciplinario acumulado.</div>
+      </div>
+      <div class="adv-card">
+        <div class="adv-icon">🏛️</div>
+        <div class="adv-title">Cumplimiento legal</div>
+        <div class="adv-body">Operación 100% apegada al COFIPE, LGIPE y normativas del INE. Registro ante encuestadores. Compatible con COMPRANET.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <span>PANOPTIC INTELLIGENCE · 2025</span>
+    <span>VENTAJAS COMPETITIVAS</span>
+    <span>09 / 10</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════
+     SLIDE 10 — CTA
+═══════════════════════════════ -->
+<div class="slide s-cta" id="s10">
+  <div class="cta-lines"></div>
+  <div class="cta-glow"></div>
+  <canvas class="circuit-bg" id="cv10"></canvas>
+  <div class="scanline"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <div class="top-bar">
+    <div class="tb-logo"><div class="tb-logo-mark"></div>PANOPTIC INTELLIGENCE</div>
+    <div class="tb-slide-id">DOC-APOLO-2025 // PROPUESTA FINAL</div>
+    <div class="tb-status">SISTEMA ACTIVO</div>
+  </div>
+
+  <div class="cta-content">
+    <div style="font-family:var(--ff-mono);font-size:0.7rem;letter-spacing:0.3em;color:var(--cyan);text-transform:uppercase;margin-bottom:1.5rem;display:flex;align-items:center;justify-content:center;gap:12px;">
+      <span style="width:50px;height:1px;background:var(--cyan);opacity:0.5;display:inline-block;"></span>
+      La ecuación es simple
+      <span style="width:50px;height:1px;background:var(--cyan);opacity:0.5;display:inline-block;"></span>
+    </div>
+    <div class="cta-h1">
+      Más datos
+      <em>= Mejores decisiones</em>
+      = Ganar
+    </div>
+    <div class="cta-sub">Panoptic Intelligence · APOLO · Centro de Mando Electoral</div>
+
+    <div style="display:flex;gap:40px;justify-content:center;margin-bottom:3rem;flex-wrap:wrap;">
+      <div style="text-align:center;">
+        <div style="font-family:var(--ff-head);font-size:2.5rem;font-weight:900;color:var(--cyan);">96%</div>
+        <div style="font-size:0.72rem;color:var(--muted);font-family:var(--ff-mono);">Precisión predictiva</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-family:var(--ff-head);font-size:2.5rem;font-weight:900;color:var(--cyan);">500+</div>
+        <div style="font-size:0.72rem;color:var(--muted);font-family:var(--ff-mono);">Distritos cubiertos</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-family:var(--ff-head);font-size:2.5rem;font-weight:900;color:var(--cyan);">24/7</div>
+        <div style="font-size:0.72rem;color:var(--muted);font-family:var(--ff-mono);">Monitoreo en tiempo real</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-family:var(--ff-head);font-size:2.5rem;font-weight:900;color:var(--cyan);">32</div>
+        <div style="font-size:0.72rem;color:var(--muted);font-family:var(--ff-mono);">Estados de la República</div>
+      </div>
+    </div>
+
+    <div class="cta-btns">
+      <div class="cta-btn primary">Solicitar Demo</div>
+      <div class="cta-btn outline">contacto@panoptic.mx</div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <span>PANOPTIC INTELLIGENCE · 2025</span>
+    <span>CONFIDENCIAL — USO RESTRINGIDO</span>
+    <span>10 / 10</span>
+  </div>
+</div>
+
+</div><!-- /deck -->
+
+<!-- NAVIGATION -->
+<div class="nav-btns">
+  <button class="nav-btn" id="btnUp" onclick="go(-1)">▲</button>
+  <button class="nav-btn" id="btnDn" onclick="go(1)">▼</button>
+</div>
+
+<div class="dots" id="dots"></div>
+<div class="key-hint">← → FLECHAS DEL TECLADO · CLICK EN PUNTOS · SCROLL</div>
+
+<script>
+/* ── SLIDE ENGINE ── */
+const total = 10;
+let cur = 0;
+let busy = false;
+
+// Build dots
+const dotsEl = document.getElementById('dots');
+for(let i=0;i<total;i++){
+  const d = document.createElement('div');
+  d.className = 'dot' + (i===0?' on':'');
+  d.onclick = ()=>goTo(i);
+  dotsEl.appendChild(d);
+}
+
+function updateDots(){
+  document.querySelectorAll('.dot').forEach((d,i)=>{
+    d.classList.toggle('on',i===cur);
+  });
+  document.getElementById('btnUp').disabled = cur===0;
+  document.getElementById('btnDn').disabled = cur===total-1;
+}
+
+function goTo(n){
+  if(busy||n===cur||n<0||n>=total) return;
+  busy=true;
+  const slides = document.querySelectorAll('.slide');
+  slides[cur].classList.add('exit');
+  slides[cur].classList.remove('active');
+  setTimeout(()=>{
+    slides[cur].classList.remove('exit');
+    cur=n;
+    slides[cur].classList.add('active');
+    updateDots();
+    setTimeout(()=>busy=false,600);
+  },300);
+}
+
+function go(d){ goTo(cur+d); }
+
+// Keyboard
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowDown') go(1);
+  if(e.key==='ArrowLeft'||e.key==='ArrowUp') go(-1);
+});
+
+// Wheel
+let wt;
+document.addEventListener('wheel',e=>{
+  clearTimeout(wt);
+  wt=setTimeout(()=>{
+    if(e.deltaY>0) go(1); else go(-1);
+  },80);
+},{passive:true});
+
+updateDots();
+
+/* ── CIRCUIT CANVAS ── */
+function drawCircuit(canvasId){
+  const canvas = document.getElementById(canvasId);
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const W = canvas.width, H = canvas.height;
+  const GRID = 60;
+  const cols = Math.ceil(W/GRID)+1;
+  const rows = Math.ceil(H/GRID)+1;
+
+  ctx.strokeStyle = 'rgba(0,212,232,0.7)';
+  ctx.fillStyle   = 'rgba(0,212,232,0.9)';
+  ctx.lineWidth   = 0.5;
+
+  const lines = [];
+  // generate random horizontal/vertical lines on grid
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      if(Math.random()<0.3){
+        const x1=c*GRID, y1=r*GRID;
+        const h = Math.random()>0.5;
+        const len=(Math.floor(Math.random()*3)+1)*GRID;
+        lines.push({x1,y1,x2:h?x1+len:x1,y2:h?y1:y1+len});
+      }
+    }
+  }
+
+  lines.forEach(l=>{
+    ctx.beginPath();ctx.moveTo(l.x1,l.y1);ctx.lineTo(l.x2,l.y2);ctx.stroke();
+    // dot at start
+    ctx.beginPath();ctx.arc(l.x1,l.y1,1.5,0,Math.PI*2);ctx.fill();
+  });
+
+  // sparse dots at grid intersections
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      if(Math.random()<0.08){
+        ctx.beginPath();ctx.arc(c*GRID,r*GRID,2.5,0,Math.PI*2);ctx.fill();
+      }
+    }
+  }
+}
+
+for(let i=1;i<=total;i++) drawCircuit('cv'+i);
+
+window.addEventListener('resize',()=>{
+  for(let i=1;i<=total;i++) drawCircuit('cv'+i);
+});
+</script>
+</body>
+</html>
